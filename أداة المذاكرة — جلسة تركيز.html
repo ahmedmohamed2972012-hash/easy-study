@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أداة المذاكرة — جلسة تركيز</title>
+  <!-- خط عربي واضح ومريح للقراءة الطويلة -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS للتنسيق المتجاوب -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Tahoma', 'Arial', 'sans-serif'],
+          },
+          colors: {
+            paper: '#f6f5f0',
+            surface: '#ffffff',
+            ink: '#1d242b',
+            muted: '#64707d',
+            sage: {
+              50: '#eef6f3',
+              100: '#d7ebe3',
+              600: '#2d6a5b',
+              700: '#235347',
+            },
+            amberwarm: {
+              50: '#fdf6e9',
+              600: '#b76e14',
+            },
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-paper text-ink font-sans antialiased min-h-screen selection:bg-sage-100 selection:text-sage-700">
+  <!-- الحاوية الرئيسية -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+
+    <!-- الترويسة وشريط إحصائيات اليوم -->
+    <header class="bg-surface border border-stone-200/80 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sage-600 text-white font-bold text-lg" aria-hidden="true">م</span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">مساحة المذاكرة</h1>
+          </div>
+          <p class="text-sm text-muted mt-1">تركيز هادئ، بطاقات مراجعة، ومهام مرتبطة بكل مادة — محفوظة محلياً على جهازك.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="todayDateLabel" class="text-xs sm:text-sm font-semibold text-muted bg-stone-100 px-3 py-2 rounded-xl"></span>
+          <button
+            id="resetTodayBtn"
+            type="button"
+            class="text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl border border-stone-300 text-ink hover:bg-stone-100 active:scale-[0.99] transition cursor-pointer"
+          >
+            إعادة ضبط بيانات اليوم
+          </button>
+        </div>
+      </div>
+
+      <!-- شريط الإحصائيات العلوي -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-paper/90 border border-stone-200/80 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-muted">دقائق التركيز اليوم</p>
+            <p id="statFocusMinutes" class="text-2xl font-extrabold text-sage-700 mt-0.5">0</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-sage-50 text-sage-700" id="statSessionsBadge">0 جلسة</span>
+        </div>
+
+        <div class="bg-paper/90 border border-stone-200/80 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-muted">المهام المنجزة</p>
+            <p id="statDoneTasks" class="text-2xl font-extrabold text-ink mt-0.5">0 / 0</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-stone-200/70 text-ink" id="statTasksPercent">0%</span>
+        </div>
+
+        <div class="bg-paper/90 border border-stone-200/80 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-muted">البطاقات المتقنة</p>
+            <p id="statMasteredCards" class="text-2xl font-extrabold text-ink mt-0.5">0 / 0</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amberwarm-50 text-amberwarm-600" id="statMasteryPercent">0%</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- شريط تنبيه لطيف بديل عن alert/confirm -->
+    <div
+      id="toastBanner"
+      role="status"
+      aria-live="polite"
+      class="hidden rounded-xl border border-sage-600/25 bg-sage-50 text-sage-700 px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3"
+    >
+      <span id="toastText"></span>
+      <button id="toastCloseBtn" type="button" class="text-xs underline cursor-pointer shrink-0">إغلاق</button>
+    </div>
+
+    <!-- الشبكة الرئيسية: بومودورو + المهام في عمود، وبطاقات المراجعة في عمود -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- العمود الأيمن: مؤقت بومودورو + قائمة المهام -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- 1) مؤقت بومودورو -->
+        <section class="bg-surface border border-stone-200/80 rounded-2xl p-5 shadow-sm space-y-4" aria-labelledby="pomodoroHeading">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="pomodoroHeading" class="text-lg font-extrabold text-ink">مؤقت بومودورو</h2>
+            <span id="sessionCounterLabel" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-sage-50 text-sage-700">
+              جلسات اليوم: 0
+            </span>
+          </div>
+
+          <!-- أوضاع المؤقت -->
+          <div class="grid grid-cols-3 gap-2" role="tablist" aria-label="أوضاع المؤقت">
+            <button
+              type="button"
+              data-mode="focus"
+              class="mode-btn p-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"
+            >
+              مذاكرة
+            </button>
+            <button
+              type="button"
+              data-mode="short"
+              class="mode-btn p-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"
+            >
+              راحة قصيرة
+            </button>
+            <button
+              type="button"
+              data-mode="long"
+              class="mode-btn p-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"
+            >
+              راحة طويلة
+            </button>
+          </div>
+
+          <!-- ربط المؤقت بالمادة الحالية -->
+          <div class="space-y-1.5">
+            <label for="activeSubjectSelect" class="block text-xs font-bold text-muted">المادة الحالية للجلسة</label>
+            <select
+              id="activeSubjectSelect"
+              class="w-full rounded-xl border border-stone-300 bg-paper/60 px-3.5 py-2.5 text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600"
+            >
+              <option value="العلوم">العلوم</option>
+              <option value="الدراسات">الدراسات</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="الإنجليزي">الإنجليزي</option>
+            </select>
+          </div>
+
+          <!-- شاشة الوقت وشريط التقدم -->
+          <div class="bg-paper rounded-2xl border border-stone-200/80 p-5 text-center space-y-3">
+            <p id="timerModeCaption" class="text-xs font-bold text-sage-700">جلسة مذاكرة — العلوم</p>
+            <div
+              id="timerDisplay"
+              dir="ltr"
+              class="text-5xl sm:text-6xl font-extrabold tracking-tight text-ink tabular-nums"
+            >
+              25:00
+            </div>
+            <div class="w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+              <div id="timerProgressBar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- أزرار التحكم -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <button
+              id="timerStartPauseBtn"
+              type="button"
+              class="col-span-2 p-3 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-bold transition cursor-pointer"
+            >
+              ابدأ الجلسة
+            </button>
+            <button
+              id="timerResetBtn"
+              type="button"
+              class="p-3 rounded-xl border border-stone-300 hover:bg-stone-100 text-ink text-sm font-bold transition cursor-pointer"
+            >
+              إعادة
+            </button>
+          </div>
+
+          <!-- تعديل الدقائق لكل وضع -->
+          <details class="rounded-xl border border-stone-200/90 bg-paper/50 p-3">
+            <summary class="text-xs font-bold text-ink cursor-pointer select-none">تعديل دقائق المؤقت</summary>
+            <div class="grid grid-cols-3 gap-2.5 mt-3">
+              <div>
+                <label for="focusMinsInput" class="block text-xs font-semibold text-muted mb-1">مذاكرة</label>
+                <input
+                  id="focusMinsInput"
+                  type="number"
+                  min="1"
+                  max="120"
+                  class="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold text-ink"
+                />
+              </div>
+              <div>
+                <label for="shortMinsInput" class="block text-xs font-semibold text-muted mb-1">راحة</label>
+                <input
+                  id="shortMinsInput"
+                  type="number"
+                  min="1"
+                  max="45"
+                  class="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold text-ink"
+                />
+              </div>
+              <div>
+                <label for="longMinsInput" class="block text-xs font-semibold text-muted mb-1">طويلة</label>
+                <input
+                  id="longMinsInput"
+                  type="number"
+                  min="1"
+                  max="60"
+                  class="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-bold text-ink"
+                />
+              </div>
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <button
+                id="testSoundBtn"
+                type="button"
+                class="text-xs font-bold text-sage-700 underline cursor-pointer"
+              >
+                تجربة التنبيه الصوتي
+              </button>
+              <button
+                id="saveDurationsBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg bg-ink text-white text-xs font-bold hover:opacity-90 cursor-pointer"
+              >
+                حفظ الدقائق
+              </button>
+            </div>
+          </details>
+        </section>
+
+        <!-- 3) قائمة مهام المذاكرة -->
+        <section class="bg-surface border border-stone-200/80 rounded-2xl p-5 shadow-sm space-y-4" aria-labelledby="tasksHeading">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="tasksHeading" class="text-lg font-extrabold text-ink">مهام المذاكرة</h2>
+            <span id="tasksCountBadge" class="text-xs font-bold text-muted">0 مهام</span>
+          </div>
+
+          <!-- إضافة مهمة مرتبطة بالمادة -->
+          <form id="taskForm" class="space-y-2.5">
+            <input
+              id="taskTitleInput"
+              type="text"
+              placeholder="اكتب مهمة مثل: حل 10 مسائل معادلات"
+              class="w-full rounded-xl border border-stone-300 bg-paper/60 px-3.5 py-2.5 text-sm font-medium text-ink placeholder:text-muted/80 focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600"
+            />
+            <div class="flex items-center gap-2">
+              <select
+                id="taskSubjectSelect"
+                aria-label="مادة المهمة"
+                class="flex-1 rounded-xl border border-stone-300 bg-paper/60 px-3 py-2.5 text-sm font-semibold text-ink"
+              >
+                <option value="العلوم">العلوم</option>
+                <option value="الدراسات">الدراسات</option>
+                <option value="الرياضيات">الرياضيات</option>
+                <option value="الإنجليزي">الإنجليزي</option>
+              </select>
+              <button
+                type="submit"
+                class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-bold transition cursor-pointer shrink-0"
+              >
+                إضافة
+              </button>
+            </div>
+          </form>
+
+          <!-- فلترة المهام -->
+          <div class="flex items-center gap-2" role="group" aria-label="تصفية المهام">
+            <button type="button" data-task-filter="all" class="task-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer">الكل</button>
+            <button type="button" data-task-filter="pending" class="task-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer">المتبقي</button>
+            <button type="button" data-task-filter="done" class="task-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer">المكتمل</button>
+          </div>
+
+          <!-- قائمة العناصر -->
+          <ul id="taskList" class="space-y-2"></ul>
+        </section>
+      </div>
+
+      <!-- العمود الأيسر: بطاقات المراجعة (Flashcards) -->
+      <section class="lg:col-span-7 bg-surface border border-stone-200/80 rounded-2xl p-5 shadow-sm space-y-5" aria-labelledby="cardsHeading">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 id="cardsHeading" class="text-lg font-extrabold text-ink">بطاقات المراجعة</h2>
+            <p class="text-xs sm:text-sm text-muted mt-0.5">اضغط على البطاقة لقلبها، ثم قيّم حفظك لتحديث نسبة الإتقان.</p>
+          </div>
+          <div class="text-left sm:text-right">
+            <span id="filteredMasteryLabel" class="inline-block text-xs font-bold px-3 py-1.5 rounded-xl bg-sage-50 text-sage-700">
+              الإتقان: 0%
+            </span>
+          </div>
+        </div>
+
+        <!-- فلترة البطاقات حسب المادة -->
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="فلترة البطاقات بالمادة">
+          <button type="button" data-card-subject="الكل" class="card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border cursor-pointer">الكل</button>
+          <button type="button" data-card-subject="العلوم" class="card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border cursor-pointer">العلوم</button>
+          <button type="button" data-card-subject="الدراسات" class="card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border cursor-pointer">الدراسات</button>
+          <button type="button" data-card-subject="الرياضيات" class="card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border cursor-pointer">الرياضيات</button>
+          <button type="button" data-card-subject="الإنجليزي" class="card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border cursor-pointer">الإنجليزي</button>
+        </div>
+
+        <!-- شريط نسبة الإتقان للفلتر الحالي -->
+        <div class="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+          <div id="masteryBar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- البطاقة التفاعلية القابلة للقلب ثلاثي الأبعاد -->
+        <div id="flashcardStage" class="space-y-4">
+          <div style="perspective: 1100px;">
+            <div
+              id="flashcardInner"
+              role="button"
+              tabindex="0"
+              aria-label="اضغط لقلب البطاقة"
+              class="relative w-full min-h-[240px] sm:min-h-[260px] cursor-pointer transition-transform duration-500 select-none"
+              style="transform-style: preserve-3d;"
+            >
+              <!-- الوجه الأمامي: السؤال -->
+              <div
+                class="absolute inset-0 rounded-2xl border border-stone-200 bg-paper p-6 flex flex-col justify-between"
+                style="backface-visibility: hidden;"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span id="cardSubjectTag" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-ink">العلوم</span>
+                  <span id="cardStatusTag" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amberwarm-50 text-amberwarm-600">محتاج مراجعة</span>
+                </div>
+
+                <div class="my-auto py-4 text-center">
+                  <p class="text-xs font-bold text-muted mb-2">السؤال</p>
+                  <p id="cardFrontText" class="text-lg sm:text-2xl font-extrabold text-ink leading-relaxed"></p>
+                </div>
+
+                <div class="flex items-center justify-between text-xs font-semibold text-muted">
+                  <span id="cardIndexLabel">1 / 1</span>
+                  <span>اضغط لإظهار الإجابة</span>
+                </div>
+              </div>
+
+              <!-- الوجه الخلفي: الإجابة -->
+              <div
+                class="absolute inset-0 rounded-2xl border border-sage-600/30 bg-sage-50 p-6 flex flex-col justify-between"
+                style="backface-visibility: hidden; transform: rotateY(180deg);"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span id="cardSubjectTagBack" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-sage-700">العلوم</span>
+                  <span class="text-xs font-bold text-sage-700">الإجابة</span>
+                </div>
+
+                <div class="my-auto py-4 text-center">
+                  <p id="cardBackText" class="text-base sm:text-xl font-bold text-ink leading-relaxed"></p>
+                </div>
+
+                <div class="flex items-center justify-between text-xs font-semibold text-sage-700">
+                  <span>قيّم حفظك بالأسفل</span>
+                  <span>اضغط للعودة للسؤال</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- أزرار التنقل والتقييم والحذف -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button
+              id="rateReviewBtn"
+              type="button"
+              class="p-3 rounded-xl border border-amberwarm-600/30 bg-amberwarm-50 text-amberwarm-600 hover:brightness-95 text-sm font-bold transition cursor-pointer"
+            >
+              محتاج مراجعة
+            </button>
+            <button
+              id="rateMasteredBtn"
+              type="button"
+              class="p-3 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-bold transition cursor-pointer"
+            >
+              تمام
+            </button>
+            <button
+              id="prevCardBtn"
+              type="button"
+              class="p-3 rounded-xl border border-stone-300 hover:bg-stone-100 text-ink text-sm font-bold transition cursor-pointer"
+            >
+              السابقة
+            </button>
+            <button
+              id="nextCardBtn"
+              type="button"
+              class="p-3 rounded-xl border border-stone-300 hover:bg-stone-100 text-ink text-sm font-bold transition cursor-pointer"
+            >
+              التالية
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button
+              id="flipCardBtn"
+              type="button"
+              class="text-xs sm:text-sm font-bold text-sage-700 underline cursor-pointer"
+            >
+              اقلب البطاقة
+            </button>
+            <button
+              id="deleteCardBtn"
+              type="button"
+              class="text-xs sm:text-sm font-bold text-rose-700 hover:underline cursor-pointer"
+            >
+              حذف هذه البطاقة
+            </button>
+          </div>
+        </div>
+
+        <!-- حالة عدم وجود بطاقات في الفلتر -->
+        <div id="emptyCardsState" class="hidden rounded-2xl border border-dashed border-stone-300 bg-paper/60 p-8 text-center space-y-2">
+          <p class="text-base font-bold text-ink">لا توجد بطاقات في هذه المادة حالياً</p>
+          <p class="text-sm text-muted">أضف بطاقة جديدة من النموذج بالأسفل لتبدأ المراجعة.</p>
+        </div>
+
+        <!-- إضافة بطاقة جديدة -->
+        <form id="cardForm" class="border-t border-stone-200/80 pt-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-ink">إضافة بطاقة جديدة</h3>
+            <select
+              id="newCardSubject"
+              aria-label="مادة البطاقة الجديدة"
+              class="rounded-xl border border-stone-300 bg-paper/60 px-3 py-2 text-xs sm:text-sm font-bold text-ink"
+            >
+              <option value="العلوم">العلوم</option>
+              <option value="الدراسات">الدراسات</option>
+              <option value="الرياضيات">الرياضيات</option>
+              <option value="الإنجليزي">الإنجليزي</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <textarea
+              id="newCardFront"
+              rows="2"
+              placeholder="الوجه الأمامي (السؤال أو المصطلح)"
+              class="w-full rounded-xl border border-stone-300 bg-paper/60 px-3.5 py-2.5 text-sm font-medium text-ink placeholder:text-muted/80 focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600"
+            ></textarea>
+            <textarea
+              id="newCardBack"
+              rows="2"
+              placeholder="الوجه الخلفي (الإجابة المختصرة)"
+              class="w-full rounded-xl border border-stone-300 bg-paper/60 px-3.5 py-2.5 text-sm font-medium text-ink placeholder:text-muted/80 focus:outline-none focus:ring-2 focus:ring-sage-600/30 focus:border-sage-600"
+            ></textarea>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-ink hover:opacity-90 text-white text-sm font-bold transition cursor-pointer"
+          >
+            حفظ البطاقة
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      // مفتاح التخزين المحلي الموحد
+      const STORAGE_KEY = 'arabic_study_focus_v1';
+      const SUBJECTS = ['العلوم', 'الدراسات', 'الرياضيات', 'الإنجليزي'];
+
+      // إرجاع تاريخ اليوم بصيغة YYYY-MM-DD حسب التوقيت المحلي للجهاز
+      function getTodayKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // بطاقات مبدئية جاهزة تغطي المواد الأربع
+      function createDefaultCards() {
+        return [
+          {
+            id: 'c-sci-1',
+            subject: 'العلوم',
+            front: 'ما وظيفة الميتوكوندريا داخل الخلية؟',
+            back: 'إنتاج الطاقة (ATP) عبر التنفس الخلوي.',
+            mastered: false,
+          },
+          {
+            id: 'c-sci-2',
+            subject: 'العلوم',
+            front: 'ما الفرق بين التغير الفيزيائي والكيميائي؟',
+            back: 'الفيزيائي يغيّر الشكل أو الحالة دون مادة جديدة؛ الكيميائي ينتج مواد جديدة بخصائص مختلفة.',
+            mastered: true,
+          },
+          {
+            id: 'c-soc-1',
+            subject: 'الدراسات',
+            front: 'لماذا ترتبط الحضارات القديمة بالأنهار الكبرى؟',
+            back: 'لتوافر المياه العذبة والتربة الخصبة للزراعة والاستقرار وسهولة النقل.',
+            mastered: false,
+          },
+          {
+            id: 'c-soc-2',
+            subject: 'الدراسات',
+            front: 'ما الفرق بين خطوط الطول ودوائر العرض؟',
+            back: 'خطوط الطول تحدد الموقع شرقاً وغرباً والزمن؛ دوائر العرض تحدد الموقع شمالاً وجنوباً والمناخ.',
+            mastered: false,
+          },
+          {
+            id: 'c-math-1',
+            subject: 'الرياضيات',
+            front: 'ما نص نظرية فيثاغورس في المثلث القائم؟',
+            back: 'مربع طول الوتر يساوي مجموع مربعي طولي الضلعين القائمين: أ² + ب² = ج².',
+            mastered: true,
+          },
+          {
+            id: 'c-math-2',
+            subject: 'الرياضيات',
+            front: 'كيف نحسب ميل المستقيم المار بنقطتين؟',
+            back: 'فرق الصادات مقسوماً على فرق السينات: (ص٢ - ص١) ÷ (س٢ - س١).',
+            mastered: false,
+          },
+          {
+            id: 'c-eng-1',
+            subject: 'الإنجليزي',
+            front: 'متى نستخدم Present Perfect؟',
+            back: 'لحدث وقع في وقت غير محدد بالماضي أو له أثر ممتد للحاضر: have / has + V3.',
+            mastered: false,
+          },
+          {
+            id: 'c-eng-2',
+            subject: 'الإنجليزي',
+            front: 'ما الفرق بين affect و effect؟',
+            back: 'affect غالباً فعل بمعنى يؤثّر، و effect غالباً اسم بمعنى أثر أو نتيجة.',
+            mastered: false,
+          },
+        ];
+      }
+
+      // مهام مبدئية خفيفة لتوضيح الربط بالمادة
+      function createDefaultTasks() {
+        return [
+          { id: 't-1', title: 'تلخيص درس التنفس الخلوي', subject: 'العلوم', done: false },
+          { id: 't-2', title: 'حل 5 تمارين على ميل المستقيم', subject: 'الرياضيات', done: true },
+        ];
+      }
+
+      // الحالة الافتراضية الكاملة
+      function createInitialState() {
+        return {
+          activeSubject: 'العلوم',
+          durations: { focus: 25, short: 5, long: 15 },
+          today: {
+            date: getTodayKey(),
+            focusMinutes: 0,
+            sessions: 0,
+          },
+          cards: createDefaultCards(),
+          tasks: createDefaultTasks(),
+        };
+      }
+
+      // قراءة الحالة بأمان من localStorage مع معالجة الأخطاء
+      function loadState() {
+        const fallback = createInitialState();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+
+          const state = {
+            activeSubject: SUBJECTS.includes(parsed.activeSubject) ? parsed.activeSubject : fallback.activeSubject,
+            durations: {
+              focus: clampMinutes(parsed?.durations?.focus, 25, 1, 120),
+              short: clampMinutes(parsed?.durations?.short, 5, 1, 45),
+              long: clampMinutes(parsed?.durations?.long, 15, 1, 60),
+            },
+            today: {
+              date: parsed?.today?.date || getTodayKey(),
+              focusMinutes: Math.max(0, Number(parsed?.today?.focusMinutes) || 0),
+              sessions: Math.max(0, Number(parsed?.today?.sessions) || 0),
+            },
+            cards: Array.isArray(parsed.cards) ? parsed.cards : fallback.cards,
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : fallback.tasks,
+          };
+
+          // تصفير عدادات اليوم تلقائياً عند دخول يوم جديد دون المساس بالبطاقات
+          if (state.today.date !== getTodayKey()) {
+            state.today = { date: getTodayKey(), focusMinutes: 0, sessions: 0 };
+          }
+          return state;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function clampMinutes(value, fallback, min, max) {
+        const num = Math.round(Number(value));
+        if (!Number.isFinite(num)) return fallback;
+        return Math.min(max, Math.max(min, num));
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // تجاهل امتلاء التخزين أو تقييده في وضع التصفح الخاص
+        }
+      }
+
+      // متغيرات الحالة والتشغيل
+      const state = loadState();
+      let timerMode = 'focus'; // focus | short | long
+      let secondsLeft = state.durations.focus * 60;
+      let totalModeSeconds = state.durations.focus * 60;
+      let timerInterval = null;
+      let audioCtx = null;
+
+      let cardSubjectFilter = 'الكل';
+      let currentCardIndex = 0;
+      let isCardFlipped = false;
+      let taskFilter = 'all'; // all | pending | done
+
+      // مراجع عناصر الواجهة
+      const el = {
+        todayDateLabel: document.getElementById('todayDateLabel'),
+        resetTodayBtn: document.getElementById('resetTodayBtn'),
+        statFocusMinutes: document.getElementById('statFocusMinutes'),
+        statSessionsBadge: document.getElementById('statSessionsBadge'),
+        statDoneTasks: document.getElementById('statDoneTasks'),
+        statTasksPercent: document.getElementById('statTasksPercent'),
+        statMasteredCards: document.getElementById('statMasteredCards'),
+        statMasteryPercent: document.getElementById('statMasteryPercent'),
+
+        toastBanner: document.getElementById('toastBanner'),
+        toastText: document.getElementById('toastText'),
+        toastCloseBtn: document.getElementById('toastCloseBtn'),
+
+        sessionCounterLabel: document.getElementById('sessionCounterLabel'),
+        activeSubjectSelect: document.getElementById('activeSubjectSelect'),
+        timerModeCaption: document.getElementById('timerModeCaption'),
+        timerDisplay: document.getElementById('timerDisplay'),
+        timerProgressBar: document.getElementById('timerProgressBar'),
+        timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
+        timerResetBtn: document.getElementById('timerResetBtn'),
+        focusMinsInput: document.getElementById('focusMinsInput'),
+        shortMinsInput: document.getElementById('shortMinsInput'),
+        longMinsInput: document.getElementById('longMinsInput'),
+        saveDurationsBtn: document.getElementById('saveDurationsBtn'),
+        testSoundBtn: document.getElementById('testSoundBtn'),
+
+        taskForm: document.getElementById('taskForm'),
+        taskTitleInput: document.getElementById('taskTitleInput'),
+        taskSubjectSelect: document.getElementById('taskSubjectSelect'),
+        tasksCountBadge: document.getElementById('tasksCountBadge'),
+        taskList: document.getElementById('taskList'),
+
+        filteredMasteryLabel: document.getElementById('filteredMasteryLabel'),
+        masteryBar: document.getElementById('masteryBar'),
+        flashcardStage: document.getElementById('flashcardStage'),
+        emptyCardsState: document.getElementById('emptyCardsState'),
+        flashcardInner: document.getElementById('flashcardInner'),
+        cardSubjectTag: document.getElementById('cardSubjectTag'),
+        cardSubjectTagBack: document.getElementById('cardSubjectTagBack'),
+        cardStatusTag: document.getElementById('cardStatusTag'),
+        cardFrontText: document.getElementById('cardFrontText'),
+        cardBackText: document.getElementById('cardBackText'),
+        cardIndexLabel: document.getElementById('cardIndexLabel'),
+        rateReviewBtn: document.getElementById('rateReviewBtn'),
+        rateMasteredBtn: document.getElementById('rateMasteredBtn'),
+        prevCardBtn: document.getElementById('prevCardBtn'),
+        nextCardBtn: document.getElementById('nextCardBtn'),
+        flipCardBtn: document.getElementById('flipCardBtn'),
+        deleteCardBtn: document.getElementById('deleteCardBtn'),
+        cardForm: document.getElementById('cardForm'),
+        newCardSubject: document.getElementById('newCardSubject'),
+        newCardFront: document.getElementById('newCardFront'),
+        newCardBack: document.getElementById('newCardBack'),
+      };
+
+      // عرض رسالة هادئة داخل الصفحة
+      let toastTimer = null;
+      function showToast(message) {
+        el.toastText.textContent = message;
+        el.toastBanner.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toastBanner.classList.add('hidden');
+        }, 4500);
+      }
+
+      // تنبيه صوتي لطيف عبر Web Audio API بدون أي ملفات خارجية
+      function playGentleChime() {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
+          const start = audioCtx.currentTime;
+
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, start + idx * 0.16);
+
+            gain.gain.setValueAtTime(0.0001, start + idx * 0.16);
+            gain.gain.exponentialRampToValueAtTime(0.08, start + idx * 0.16 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + idx * 0.16 + 0.55);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(start + idx * 0.16);
+            osc.stop(start + idx * 0.16 + 0.6);
+          });
+        } catch {
+          // تجاهل منع الصوت في بعض المتصفحات
+        }
+      }
+
+      function formatClock(totalSeconds) {
+        const mins = Math.floor(totalSeconds / 60);
+        const secs = totalSeconds % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      function stopTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        el.timerStartPauseBtn.textContent = 'ابدأ الجلسة';
+      }
+
+      function setTimerMode(mode, shouldSave = false) {
+        stopTimer();
+        timerMode = mode;
+        const mins = state.durations[mode];
+        totalModeSeconds = mins * 60;
+        secondsLeft = totalModeSeconds;
+        if (shouldSave) saveState();
+        renderTimer();
+      }
+
+      // إنهاء دورة المؤقت وتسجيل دقائق التركيز إن كانت جلسة مذاكرة
+      function handleTimerComplete() {
+        stopTimer();
+        playGentleChime();
+
+        if (timerMode === 'focus') {
+          const earned = state.durations.focus;
+          state.today.date = getTodayKey();
+          state.today.focusMinutes += earned;
+          state.today.sessions += 1;
+          saveState();
+          showToast(`انتهت جلسة ${state.activeSubject} (+${earned} دقيقة تركيز). خذ راحة قصيرة.`);
+        } else {
+          showToast('انتهت الاستراحة. جاهز للعودة إلى المذاكرة.');
+        }
+
+        secondsLeft = totalModeSeconds;
+        renderAll();
+      }
+
+      function toggleTimer() {
+        if (timerInterval) {
+          stopTimer();
+          return;
+        }
+
+        // تهيئة AudioContext مع أول تفاعل للمستخدم
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass && !audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        } catch {
+          // لا شيء
+        }
+
+        el.timerStartPauseBtn.textContent = 'إيقاف مؤقت';
+        timerInterval = setInterval(() => {
+          if (secondsLeft <= 1) {
+            secondsLeft = 0;
+            renderTimer();
+            handleTimerComplete();
+            return;
+          }
+          secondsLeft -= 1;
+          renderTimer();
+        }, 1000);
+      }
+
+      function renderTimer() {
+        const modeTitles = {
+          focus: `جلسة مذاكرة — ${state.activeSubject}`,
+          short: 'راحة قصيرة — أرح عينيك',
+          long: 'راحة طويلة — استعد للجولة التالية',
+        };
+
+        el.timerModeCaption.textContent = modeTitles[timerMode];
+        el.timerDisplay.textContent = formatClock(secondsLeft);
+        el.sessionCounterLabel.textContent = `جلسات اليوم: ${state.today.sessions}`;
+        el.activeSubjectSelect.value = state.activeSubject;
+
+        const elapsed = Math.max(0, totalModeSeconds - secondsLeft);
+        const pct = totalModeSeconds > 0 ? Math.min(100, (elapsed / totalModeSeconds) * 100) : 0;
+        el.timerProgressBar.style.width = `${pct}%`;
+
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          const active = btn.dataset.mode === timerMode;
+          btn.className = active
+            ? 'mode-btn p-2.5 rounded-xl text-xs sm:text-sm font-bold border border-sage-600 bg-sage-600 text-white transition cursor-pointer'
+            : 'mode-btn p-2.5 rounded-xl text-xs sm:text-sm font-bold border border-stone-300 bg-white text-ink hover:bg-stone-50 transition cursor-pointer';
+        });
+      }
+
+      function getFilteredCards() {
+        if (cardSubjectFilter === 'الكل') return state.cards;
+        return state.cards.filter((card) => card.subject === cardSubjectFilter);
+      }
+
+      function setCardFlipped(flipped) {
+        isCardFlipped = flipped;
+        el.flashcardInner.style.transform = flipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
+      }
+
+      function renderFlashcards() {
+        document.querySelectorAll('.card-subject-btn').forEach((btn) => {
+          const active = btn.dataset.cardSubject === cardSubjectFilter;
+          btn.className = active
+            ? 'card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-sage-600 bg-sage-600 text-white cursor-pointer'
+            : 'card-subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-stone-300 bg-white text-ink hover:bg-stone-50 cursor-pointer';
+        });
+
+        const list = getFilteredCards();
+        const masteredCount = list.filter((c) => c.mastered).length;
+        const masteryPct = list.length ? Math.round((masteredCount / list.length) * 100) : 0;
+
+        el.filteredMasteryLabel.textContent = `الإتقان: ${masteryPct}% (${masteredCount}/${list.length})`;
+        el.masteryBar.style.width = `${masteryPct}%`;
+
+        if (list.length === 0) {
+          el.flashcardStage.classList.add('hidden');
+          el.emptyCardsState.classList.remove('hidden');
+          return;
+        }
+
+        el.flashcardStage.classList.remove('hidden');
+        el.emptyCardsState.classList.add('hidden');
+
+        if (currentCardIndex >= list.length) currentCardIndex = 0;
+        if (currentCardIndex < 0) currentCardIndex = list.length - 1;
+
+        const card = list[currentCardIndex];
+        el.cardSubjectTag.textContent = card.subject;
+        el.cardSubjectTagBack.textContent = card.subject;
+        el.cardFrontText.textContent = card.front;
+        el.cardBackText.textContent = card.back;
+        el.cardIndexLabel.textContent = `${currentCardIndex + 1} / ${list.length}`;
+
+        if (card.mastered) {
+          el.cardStatusTag.textContent = 'تمام';
+          el.cardStatusTag.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-sage-50 text-sage-700';
+        } else {
+          el.cardStatusTag.textContent = 'محتاج مراجعة';
+          el.cardStatusTag.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-amberwarm-50 text-amberwarm-600';
+        }
+      }
+
+      function renderTasks() {
+        document.querySelectorAll('.task-filter-btn').forEach((btn) => {
+          const active = btn.dataset.taskFilter === taskFilter;
+          btn.className = active
+            ? 'task-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-ink bg-ink text-white cursor-pointer'
+            : 'task-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-stone-300 bg-white text-ink hover:bg-stone-50 cursor-pointer';
+        });
+
+        const filtered = state.tasks.filter((task) => {
+          if (taskFilter === 'pending') return !task.done;
+          if (taskFilter === 'done') return task.done;
+          return true;
+        });
+
+        el.tasksCountBadge.textContent = `${filtered.length} من ${state.tasks.length}`;
+        el.taskList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const emptyLi = document.createElement('li');
+          emptyLi.className = 'rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs sm:text-sm text-muted';
+          emptyLi.textContent = 'لا توجد مهام مطابقة لهذا العرض.';
+          el.taskList.appendChild(emptyLi);
+          return;
+        }
+
+        filtered.forEach((task) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between gap-3 rounded-xl border border-stone-200/90 bg-paper/60 px-3.5 py-2.5';
+
+          const leftWrap = document.createElement('label');
+          leftWrap.className = 'flex items-start gap-2.5 flex-1 cursor-pointer';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = task.done;
+          checkbox.className = 'mt-1 h-4 w-4 accent-sage-600 cursor-pointer';
+          checkbox.addEventListener('change', () => {
+            task.done = checkbox.checked;
+            saveState();
+            renderStats();
+            renderTasks();
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.className = 'space-y-1';
+
+          const titleSpan = document.createElement('p');
+          titleSpan.textContent = task.title;
+          titleSpan.className = task.done
+            ? 'text-sm font-semibold text-muted line-through'
+            : 'text-sm font-semibold text-ink';
+
+          const subjectSpan = document.createElement('span');
+          subjectSpan.textContent = task.subject;
+          subjectSpan.className = 'inline-block text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-stone-200 text-muted';
+
+          textWrap.appendChild(titleSpan);
+          textWrap.appendChild(subjectSpan);
+          leftWrap.appendChild(checkbox);
+          leftWrap.appendChild(textWrap);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = 'حذف';
+          delBtn.className = 'text-xs font-bold text-rose-700 hover:underline px-2 py-1 cursor-pointer shrink-0';
+          delBtn.addEventListener('click', () => {
+            state.tasks = state.tasks.filter((t) => t.id !== task.id);
+            saveState();
+            renderStats();
+            renderTasks();
+          });
+
+          li.appendChild(leftWrap);
+          li.appendChild(delBtn);
+          el.taskList.appendChild(li);
+        });
+      }
+
+      function renderStats() {
+        el.statFocusMinutes.textContent = String(state.today.focusMinutes);
+        el.statSessionsBadge.textContent = `${state.today.sessions} جلسة`;
+
+        const totalTasks = state.tasks.length;
+        const doneTasks = state.tasks.filter((t) => t.done).length;
+        const taskPct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+        el.statDoneTasks.textContent = `${doneTasks} / ${totalTasks}`;
+        el.statTasksPercent.textContent = `${taskPct}%`;
+
+        const totalCards = state.cards.length;
+        const masteredCards = state.cards.filter((c) => c.mastered).length;
+        const cardPct = totalCards ? Math.round((masteredCards / totalCards) * 100) : 0;
+        el.statMasteredCards.textContent = `${masteredCards} / ${totalCards}`;
+        el.statMasteryPercent.textContent = `${cardPct}%`;
+      }
+
+      function renderAll() {
+        renderStats();
+        renderTimer();
+        renderFlashcards();
+        renderTasks();
+      }
+
+      // تعبئة قيم الإعدادات وتاريخ اليوم
+      el.todayDateLabel.textContent = new Date().toLocaleDateString('ar-EG', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      });
+      el.focusMinsInput.value = state.durations.focus;
+      el.shortMinsInput.value = state.durations.short;
+      el.longMinsInput.value = state.durations.long;
+      el.taskSubjectSelect.value = state.activeSubject;
+      el.newCardSubject.value = state.activeSubject;
+
+      // أحداث المؤقت
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setTimerMode(btn.dataset.mode));
+      });
+
+      el.activeSubjectSelect.addEventListener('change', (e) => {
+        state.activeSubject = e.target.value;
+        el.taskSubjectSelect.value = state.activeSubject;
+        el.newCardSubject.value = state.activeSubject;
+        saveState();
+        renderTimer();
+      });
+
+      el.timerStartPauseBtn.addEventListener('click', toggleTimer);
+      el.timerResetBtn.addEventListener('click', () => setTimerMode(timerMode));
+      el.testSoundBtn.addEventListener('click', () => {
+        playGentleChime();
+        showToast('تم تشغيل التنبيه الصوتي.');
+      });
+
+      el.saveDurationsBtn.addEventListener('click', () => {
+        state.durations.focus = clampMinutes(el.focusMinsInput.value, 25, 1, 120);
+        state.durations.short = clampMinutes(el.shortMinsInput.value, 5, 1, 45);
+        state.durations.long = clampMinutes(el.longMinsInput.value, 15, 1, 60);
+        el.focusMinsInput.value = state.durations.focus;
+        el.shortMinsInput.value = state.durations.short;
+        el.longMinsInput.value = state.durations.long;
+        setTimerMode(timerMode, true);
+        showToast('تم تحديث دقائق المؤقت.');
+      });
+
+      // إعادة ضبط بيانات اليوم فقط دون مسح البطاقات
+      el.resetTodayBtn.addEventListener('click', () => {
+        stopTimer();
+        state.today = { date: getTodayKey(), focusMinutes: 0, sessions: 0 };
+        state.tasks.forEach((task) => {
+          task.done = false;
+        });
+        secondsLeft = totalModeSeconds;
+        saveState();
+        renderAll();
+        showToast('تمت إعادة ضبط دقائق وجلسات اليوم وإنجاز المهام دون مسح البطاقات.');
+      });
+
+      el.toastCloseBtn.addEventListener('click', () => {
+        el.toastBanner.classList.add('hidden');
+      });
+
+      // أحداث بطاقات المراجعة
+      document.querySelectorAll('.card-subject-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          cardSubjectFilter = btn.dataset.cardSubject;
+          currentCardIndex = 0;
+          setCardFlipped(false);
+          renderFlashcards();
+        });
+      });
+
+      el.flashcardInner.addEventListener('click', () => setCardFlipped(!isCardFlipped));
+      el.flashcardInner.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setCardFlipped(!isCardFlipped);
+        }
+      });
+      el.flipCardBtn.addEventListener('click', () => setCardFlipped(!isCardFlipped));
+
+      function stepCard(delta) {
+        const list = getFilteredCards();
+        if (list.length === 0) return;
+        currentCardIndex = (currentCardIndex + delta + list.length) % list.length;
+        setCardFlipped(false);
+        renderFlashcards();
+      }
+
+      el.prevCardBtn.addEventListener('click', () => stepCard(-1));
+      el.nextCardBtn.addEventListener('click', () => stepCard(1));
+
+      function rateCurrentCard(mastered) {
+        const list = getFilteredCards();
+        if (list.length === 0) return;
+        const current = list[currentCardIndex];
+        current.mastered = mastered;
+        saveState();
+        renderStats();
+        renderFlashcards();
+      }
+
+      el.rateReviewBtn.addEventListener('click', () => rateCurrentCard(false));
+      el.rateMasteredBtn.addEventListener('click', () => rateCurrentCard(true));
+
+      el.deleteCardBtn.addEventListener('click', () => {
+        const list = getFilteredCards();
+        if (list.length === 0) return;
+        const target = list[currentCardIndex];
+        state.cards = state.cards.filter((c) => c.id !== target.id);
+        setCardFlipped(false);
+        saveState();
+        renderStats();
+        renderFlashcards();
+        showToast('تم حذف البطاقة.');
+      });
+
+      el.cardForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const front = el.newCardFront.value.trim();
+        const back = el.newCardBack.value.trim();
+        const subject = el.newCardSubject.value;
+
+        if (!front || !back) {
+          showToast('اكتب السؤال والإجابة قبل حفظ البطاقة.');
+          return;
+        }
+
+        state.cards.unshift({
+          id: `c-${Date.now()}`,
+          subject,
+          front,
+          back,
+          mastered: false,
+        });
+
+        el.newCardFront.value = '';
+        el.newCardBack.value = '';
+        cardSubjectFilter = subject;
+        currentCardIndex = 0;
+        setCardFlipped(false);
+        saveState();
+        renderStats();
+        renderFlashcards();
+        showToast(`تمت إضافة البطاقة إلى ${subject}.`);
+      });
+
+      // أحداث المهام
+      document.querySelectorAll('.task-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          taskFilter = btn.dataset.taskFilter;
+          renderTasks();
+        });
+      });
+
+      el.taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = el.taskTitleInput.value.trim();
+        if (!title) {
+          showToast('اكتب عنوان المهمة أولاً.');
+          return;
+        }
+
+        state.tasks.unshift({
+          id: `t-${Date.now()}`,
+          title,
+          subject: el.taskSubjectSelect.value,
+          done: false,
+        });
+
+        el.taskTitleInput.value = '';
+        saveState();
+        renderStats();
+        renderTasks();
+      });
+
+      // التشغيل الأولي للواجهة
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
